@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../schemas/intent.schema.json
+# Desired state. Edit this (or let the skill edit it), then run the workflow in SKILL.md.
+schemaVersion: 1
+scope: user
+
+defaults:
+  targets: [claude-code, codex, copilot-cli, antigravity, opencode]
+  update: { policy: track-tag }
+  lspBridge: false
+
+orca:
+  delegatesTo: [claude-code, codex]
+
+marketplaces:
+  team-tools: { source: "https://bitbucket.example.com/scm/ai/team-tools.git", ref: main }
+
+packages:
+  # marketplace plugin, default targets + Orca bots
+  - id: code-review
+    source: { marketplace: team-tools, plugin: code-review }
+    targets: [claude-code, codex, copilot-cli, antigravity, opencode, orca-bot]
+    keepOnRemove: ["~/.config/code-review/.env"]
+
+  # single skill from a git subdir; removed from codex only
+  - id: pdf-helper
+    source: { git: "https://github.example.com/ai-tools/skills.git", ref: v1.4.0, subdir: skills/pdf-helper }
+    targets: { claude-code: present, copilot-cli: present, codex: absent }
+    update: { policy: pinned }
+
+  # single MCP server, no repo needed
+  - id: jira-mcp
+    mcp: { name: jira, command: npx, args: ["-y", "@internal/jira-mcp"], env: [JIRA_TOKEN] }
+    targets: [claude-code, codex, opencode, kimi-code]
+
+  # LSP; codex gets it through an MCP bridge
+  - id: clangd
+    lsp: { name: clangd, command: clangd, args: ["--background-index"], extensions: { ".c": c, ".cpp": cpp, ".h": c }, bridge: true }
+    targets: [claude-code, copilot-cli, opencode, hermes, codex]
+
+  # removed everywhere
+  - id: old-linter
+    source: { marketplace: team-tools, plugin: old-linter }
+    ensure: absent
+    targets: default

@@ -1,0 +1,23 @@
+{
+  "name": "multi-harness-mgr",
+  "displayName": "Multi Harness Manager",
+  "version": "26.12.14",
+  "description": "Install, update and remove plugins, skills, MCP and LSP servers across Claude Code, Codex, Copilot CLI, Antigravity, OpenCode, Kimi Code, Hermes and Orca bots from one desired-state file. Native CLIs first, APM as per-target fallback.",
+  "author": {
+    "name": "Youhyun Jung",
+    "email": "yh.jung0525@gmail.com"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/posimind/multi-harness-mgr",
+  "keywords": [
+    "skills",
+    "mcp",
+    "lsp",
+    "apm",
+    "codex",
+    "copilot",
+    "antigravity",
+    "opencode",
+    "cross-agent"
+  ]
+}

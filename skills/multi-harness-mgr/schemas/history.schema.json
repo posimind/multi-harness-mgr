@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "multi-harness-mgr/history/v1",
+  "title": "history.jsonl line",
+  "description": "Append-only. One JSON object per line. Not read by the LLM in normal runs.",
+  "type": "object",
+  "required": ["at", "action", "package", "result"],
+  "additionalProperties": false,
+  "properties": {
+    "at": { "type": "string" },
+    "action": { "enum": ["install", "update", "reinstall", "uninstall", "adopt", "marketplace-add", "marketplace-remove", "apm-sync", "rollback", "patch"] },
+    "package": { "type": "string" },
+    "target": { "type": "string" },
+    "method": { "type": "string" },
+    "result": { "enum": ["ok", "failed", "skipped", "pending"] },
+    "from": { "type": ["string", "null"] },
+    "to": { "type": ["string", "null"] },
+    "cmds": { "type": "array", "items": { "type": "string" } },
+    "note": { "type": "string" }
+  }
+}

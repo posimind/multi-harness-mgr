@@ -1,0 +1,402 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "multi-harness-mgr/lock/v1",
+  "title": "harness.lock.yaml (actual state on this machine)",
+  "description": "Written only by apply.py. Per machine; do not commit for scope=user.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "scope",
+    "updatedAt",
+    "packages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "scope": {
+      "enum": [
+        "user",
+        "project"
+      ]
+    },
+    "host": {
+      "type": "string"
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "marketplaces": {
+      "type": "array",
+      "description": "Marketplace registrations this tool made, per target.",
+      "items": {
+        "type": "object",
+        "required": [
+          "target",
+          "name",
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "apm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manifest": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "object",
+          "description": "package id -> apm.yml dependency entry this tool owns.",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "targets"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ref": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "section": {
+                "enum": [
+                  "apm",
+                  "mcp",
+                  "lsp"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "subdir": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "def": {
+                "type": "object"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "packages": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/package"
+      }
+    }
+  },
+  "$defs": {
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "treeSha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "deployed": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "plugin",
+            "skill",
+            "mcp",
+            "lsp",
+            "hook",
+            "agent",
+            "command"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "method",
+        "kind",
+        "status",
+        "deployed",
+        "installedAs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "native-cli",
+            "native-config",
+            "bridge",
+            "apm",
+            "interactive",
+            "delegated"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "plugin",
+            "skill",
+            "mcp",
+            "lsp",
+            "hook"
+          ]
+        },
+        "status": {
+          "enum": [
+            "installed",
+            "pending-interactive",
+            "failed"
+          ]
+        },
+        "marketplace": {
+          "type": "string"
+        },
+        "installedName": {
+          "type": "string"
+        },
+        "installedAs": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "deployed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/deployed"
+          },
+          "description": "Ownership index source."
+        },
+        "installCmds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "uninstallCmds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "configEdits": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "delegatesTo": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "patches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pendingNote": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "implicit": {
+          "type": "boolean",
+          "description": "Added only because orca-bot delegates to this target."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "native-cli"
+              },
+              "kind": {
+                "const": "plugin"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "marketplace",
+              "installedName"
+            ]
+          }
+        }
+      ]
+    },
+    "package": {
+      "type": "object",
+      "required": [
+        "resolved",
+        "targets"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "object"
+        },
+        "resolved": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "detected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "manifests": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/deployed"
+              }
+            },
+            "executesCode": {
+              "type": "boolean"
+            }
+          }
+        },
+        "keepOnRemove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "rule",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "file": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "open",
+                  "fixed",
+                  "wontfix"
+                ]
+              },
+              "patch": {
+                "type": "string",
+                "description": "Path to unified diff under patches/<pkg>/."
+              }
+            }
+          }
+        },
+        "previous": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "targets": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/target"
+          }
+        },
+        "srcPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

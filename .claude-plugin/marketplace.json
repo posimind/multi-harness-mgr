@@ -1,0 +1,15 @@
+{
+  "name": "posimind-tools",
+  "owner": {
+    "name": "Youhyun Jung",
+    "email": "yh.jung0525@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "multi-harness-mgr",
+      "source": "./",
+      "description": "Cross-harness installer/updater for agent extensions (native CLI first, APM fallback)."
+    }
+  ],
+  "description": "posimind's Claude Code plugins"
+}

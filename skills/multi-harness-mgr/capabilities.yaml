@@ -1,0 +1,230 @@
+# What each target can do natively, per package kind.
+# plan.py picks, per (package, target): native-cli > native-config > apm > bridge (lsp only) > interactive > unsupported.
+#
+# verified: true  -> confirmed in vendor docs (2026-12)
+#           false -> plan.py requires a probe-cache hit (subcommand token seen in `probe` help output)
+#                    before emitting it; otherwise the step is marked blocked.
+#
+# Placeholders: {name} {marketplace} {mkt_source} {plugin_src} {scope} {home}
+#   {mcp_name} {mcp_cmdline}  {lsp_name} {lsp_command}
+# Config values: "@mcp_argv" -> [command, *args]  "@mcp_args" -> args  "@lsp_argv"  "@lsp_args"
+#   "@lsp_exts_map" -> {".ext": "lang"}  "@lsp_exts_list" -> [".ext", ...]  "@env_names" -> [..]
+
+schemaVersion: 1
+
+# Manifest detection (paths relative to the package root). Fix patterns marked verified:false locally.
+manifestPatterns:
+  claude-plugin: { files: [".claude-plugin/plugin.json"], verified: true }
+  codex-plugin: { files: [".codex-plugin/plugin.json"], verified: true }
+  copilot-plugin: { files: ["plugin.json"], verified: true }
+  agy-plugin: { files: [".antigravity-plugin/plugin.json"], verified: false }
+  kimi-plugin: { files: ["kimi-plugin.json"], verified: false }
+  hermes-plugin: { files: ["hermes-plugin.yaml", "plugin.yaml"], verified: false }
+
+lspBridge:
+  verified: false
+  mcpName: "lsp-{lsp_name}"
+  command: mcp-language-server
+  args: ["--workspace", ".", "--lsp", "{lsp_command}"]
+
+apm:
+  verified: true
+  manifest: "{home}/.apm/apm.yml"
+  targetName: { claude-code: claude, codex: codex, copilot-cli: copilot, antigravity: antigravity, opencode: opencode, hermes: hermes }
+  unverifiedTargets: [hermes]
+  kinds:
+    plugin: [claude-code, codex, copilot-cli, antigravity, opencode, hermes]
+    skill:  [claude-code, codex, copilot-cli, antigravity, opencode, hermes]
+    hook:   [claude-code, codex, copilot-cli, antigravity]
+    mcp:    [claude-code, codex, copilot-cli, antigravity, opencode]
+    lsp:    [claude-code, copilot-cli]
+  # narrowing an entry's targets + `apm install -g` removes that target's files (confirmed by user 2026-12-13)
+  sync: ["apm install -g"]
+  dryRun: "apm install -g --dry-run"
+  update: "apm update -g {apm_pkg} --yes"
+  uninstall: "apm uninstall -g {apm_pkg}"
+  list: { file: "{home}/.apm/apm.lock.yaml" }
+
+targets:
+  claude-code:
+    version: claude --version
+    probe: ["claude plugin --help", "claude mcp --help"]
+    list:
+      - { cmd: "claude plugin list --json", parser: json-names, kind: plugin, verified: true }   # checked on 2.1.346
+      - { cmd: "claude mcp list", parser: name-colon, kind: mcp, verified: true }
+    kinds:
+      plugin:
+        method: native-cli
+        verified: true
+        accepts: [claude-plugin]
+        marketplace:
+          add: "claude plugin marketplace add {mkt_source}"
+          refresh: "claude plugin marketplace update {marketplace}"
+          remove: "claude plugin marketplace remove {marketplace}"
+          removeCascades: true
+        install: ["claude plugin install {name}@{marketplace} --scope {scope}"]
+        update: ["claude plugin update {name}@{marketplace}"]
+        uninstall: ["claude plugin uninstall {name}@{marketplace}"]
+        notes: update may say "already latest" on same-version content change -> plan uses reinstall
+      mcp:
+        method: native-cli
+        verified: true
+        install: ["claude mcp add --scope {scope} {mcp_name} -- {mcp_cmdline}"]
+        uninstall: ["claude mcp remove --scope {scope} {mcp_name}"]
+
+  codex:
+    version: codex --version
+    probe: ["codex plugin --help", "codex mcp --help"]
+    list:
+      - { cmd: "codex plugin list --json", parser: json-names, kind: plugin, verified: false }
+      - { cmd: "codex mcp list --json", parser: json-names, kind: mcp, verified: false }
+    kinds:
+      plugin:
+        method: native-cli
+        verified: true
+        accepts: [codex-plugin]
+        marketplace:
+          add: "codex plugin marketplace add {mkt_source}"
+          refresh: "codex plugin marketplace upgrade {marketplace}"
+          remove: "codex plugin marketplace remove {marketplace}"
+          removeCascades: false
+        install: ["codex plugin add {name}@{marketplace}"]
+        update: null                     # re-running add reinstalls from the refreshed snapshot
+        uninstall: ["codex plugin remove {name}"]
+        uninstallVerified: false
+      mcp:
+        method: native-cli
+        verified: true
+        install: ["codex mcp add {mcp_name} -- {mcp_cmdline}"]
+        uninstall: ["codex mcp remove {mcp_name}"]
+
+  copilot-cli:
+    version: copilot --version
+    probe: ["copilot plugin --help", "copilot skill --help", "copilot mcp --help"]
+    list:
+      - { cmd: "copilot plugin list", parser: line-first-token, kind: plugin, verified: true }
+    kinds:
+      plugin:
+        method: native-cli
+        verified: true
+        accepts: [claude-plugin, copilot-plugin, agent-plugins-1.0]
+        marketplace:
+          add: "copilot plugin marketplace add {mkt_source}"
+          refresh: "copilot plugin marketplace update {marketplace}"
+          refreshVerified: false
+          remove: "copilot plugin marketplace remove {marketplace}"
+          removeCascades: false
+        install: ["copilot plugin install {name}@{marketplace}"]
+        update: ["copilot plugin update {name}"]
+        uninstall: ["copilot plugin uninstall {name}"]
+      skill:
+        method: native-cli
+        verified: true
+        install: ["copilot skill add {plugin_src}"]
+        uninstall: ["copilot skill remove {name}"]
+        uninstallVerified: false
+      mcp:
+        method: native-cli
+        verified: false
+        install: ["copilot mcp add {mcp_name} -- {mcp_cmdline}"]
+        uninstall: ["copilot mcp remove {mcp_name}"]
+      lsp:
+        method: native-config
+        verified: true
+        file: "{home}/.copilot/lsp-config.json"
+        format: json
+        path: ["lspServers", "{lsp_name}"]
+        value: { command: "{lsp_command}", args: "@lsp_args", extensionToLanguage: "@lsp_exts_map" }
+
+  antigravity:
+    version: agy --version
+    probe: ["agy plugin --help"]
+    list:
+      - { cmd: "agy plugin list", parser: line-first-token, kind: plugin, verified: true }
+    kinds:
+      plugin:
+        method: native-cli
+        verified: true
+        accepts: [agy-plugin]
+        install: ["agy plugin install {plugin_src}"]
+        update: null
+        uninstall: ["agy plugin uninstall {name}"]
+        uninstallVerified: false
+
+  kimi-code:
+    version: kimi --version
+    probe: ["kimi mcp --help"]
+    list:
+      - { file: "{home}/.kimi-code/plugins/installed.json", parser: json-keys, kind: plugin, verified: false }
+    kinds:
+      plugin:
+        method: interactive
+        verified: true
+        accepts: [kimi-plugin]
+        install: ["/plugins install {plugin_src}"]
+        update: ["/plugins -> Installed tab -> Enter on item with update badge"]
+        uninstall: ["/plugins remove {name}"]
+      mcp:
+        method: native-cli
+        verified: false
+        install: ["kimi mcp add --transport stdio {mcp_name} -- {mcp_cmdline}"]
+        uninstall: ["kimi mcp remove {mcp_name}"]
+
+  hermes:
+    version: hermes --version
+    probe: ["hermes plugins --help", "hermes lsp --help"]
+    list:
+      - { cmd: "hermes lsp status", parser: line-first-token, kind: lsp, verified: true }
+    builtinLsp: [pyright, typescript, gopls, rust-analyzer, clangd]
+    kinds:
+      plugin:
+        method: native-cli
+        verified: true
+        accepts: [hermes-plugin]
+        install: ["hermes plugins install {plugin_src}"]
+        uninstall: ["hermes plugins remove {name}"]
+        uninstallVerified: false
+      lsp:
+        method: native-cli          # builtin servers only; custom -> lspCustom
+        verified: true
+        install: ["hermes lsp install {lsp_name}"]
+        uninstall: []
+      lspCustom:
+        method: native-config
+        verified: false
+        file: "{home}/.hermes/config.yaml"
+        format: yaml
+        path: ["lsp", "servers", "{lsp_name}"]
+        value: { command: "@lsp_argv", extensions: "@lsp_exts_list" }
+      mcp:
+        method: native-config
+        verified: false
+        file: "{home}/.hermes/config.yaml"
+        format: yaml
+        path: ["mcp_servers", "{mcp_name}"]
+        value: { command: "{mcp_command}", args: "@mcp_args" }
+
+  opencode:
+    version: opencode --version
+    probe: []
+    list:
+      - { file: "{home}/.config/opencode/opencode.json", parser: config-keys, kind: mcp, path: ["mcp"], verified: true }
+      - { file: "{home}/.config/opencode/opencode.json", parser: config-keys, kind: lsp, path: ["lsp"], verified: true }
+    kinds:
+      mcp:
+        method: native-config
+        verified: true
+        file: "{home}/.config/opencode/opencode.json"
+        format: json
+        path: ["mcp", "{mcp_name}"]
+        value: { type: local, command: "@mcp_argv", enabled: true }
+      lsp:
+        method: native-config
+        verified: true
+        file: "{home}/.config/opencode/opencode.json"
+        format: json
+        path: ["lsp", "{lsp_name}"]
+        value: { command: "@lsp_argv", extensions: "@lsp_exts_list" }
+
+  orca-bot:
+    delegated: true

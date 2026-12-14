@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "multi-harness-mgr/intent/v1",
+  "title": "harness.yaml (desired state)",
+  "description": "What should be installed where. Small, human-edited, shareable/committable. No machine-specific data.",
+  "type": "object",
+  "required": ["schemaVersion", "scope", "packages"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "scope": { "enum": ["user", "project"] },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targets": { "type": "array", "items": { "$ref": "#/$defs/target" }, "uniqueItems": true },
+        "update": { "$ref": "#/$defs/update" },
+        "lspBridge": { "type": "boolean", "description": "Allow LSP via MCP bridge on targets without native LSP." }
+      }
+    },
+    "orca": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "delegatesTo": { "type": "array", "items": { "$ref": "#/$defs/target" }, "uniqueItems": true }
+      },
+      "description": "Execution agents Orca bots run. orca-bot: present makes these targets implicitly present."
+    },
+    "marketplaces": {
+      "type": "object",
+      "description": "Catalog name -> source. Registered per target on demand.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["source"],
+        "additionalProperties": false,
+        "properties": {
+          "source": { "type": "string" },
+          "ref": { "type": "string" }
+        }
+      }
+    },
+    "packages": { "type": "array", "items": { "$ref": "#/$defs/package" } }
+  },
+  "$defs": {
+    "target": { "enum": ["orca-bot", "hermes", "claude-code", "antigravity", "codex", "copilot-cli", "opencode", "kimi-code"] },
+    "ensure": { "enum": ["present", "absent"] },
+    "update": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy": { "enum": ["pinned", "track-tag", "track-branch", "manual"] }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "marketplace": { "type": "string", "description": "Key in marketplaces." },
+        "plugin": { "type": "string", "description": "Plugin name inside the marketplace." },
+        "git": { "type": "string" },
+        "ref": { "type": "string" },
+        "subdir": { "type": "string" },
+        "local": { "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["marketplace", "plugin"], "not": { "anyOf": [{ "required": ["git"] }, { "required": ["local"] }] } },
+        { "required": ["git"], "not": { "anyOf": [{ "required": ["marketplace"] }, { "required": ["local"] }] } },
+        { "required": ["local"], "not": { "anyOf": [{ "required": ["marketplace"] }, { "required": ["git"] }] } }
+      ]
+    },
+    "package": {
+      "type": "object",
+      "required": ["id", "targets"],
+      "additionalProperties": false,
+      "anyOf": [{ "required": ["source"] }, { "required": ["mcp"] }, { "required": ["lsp"] }],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "kind": {
+          "enum": ["auto", "plugin", "skill", "mcp", "lsp", "hook"],
+          "default": "auto",
+          "description": "auto = decided by resolve from detected manifests."
+        },
+        "source": { "$ref": "#/$defs/source" },
+        "ensure": { "$ref": "#/$defs/ensure", "description": "absent = remove from every target (overrides targets)." },
+        "targets": {
+          "description": "List = all present. Map = per-target ensure (absent removes from that target only).",
+          "oneOf": [
+            { "type": "array", "items": { "$ref": "#/$defs/target" }, "uniqueItems": true },
+            { "type": "object", "propertyNames": { "$ref": "#/$defs/target" }, "additionalProperties": { "$ref": "#/$defs/ensure" } },
+            { "const": "default" }
+          ]
+        },
+        "update": { "$ref": "#/$defs/update" },
+        "mcp": {
+          "type": "object",
+          "description": "Single MCP server definition (kind=mcp, or lsp bridge override).",
+          "required": ["name", "command"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "command": { "type": "string" },
+            "args": { "type": "array", "items": { "type": "string" } },
+            "env": { "type": "array", "items": { "type": "string" }, "description": "Env var NAMES only." }
+          }
+        },
+        "lsp": {
+          "type": "object",
+          "required": ["name", "command"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "command": { "type": "string" },
+            "args": { "type": "array", "items": { "type": "string" } },
+            "extensions": { "type": "object", "additionalProperties": { "type": "string" } },
+            "bridge": { "type": "boolean" }
+          }
+        },
+        "keepOnRemove": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Paths with user data (.env, caches) never deleted on uninstall."
+        }
+      }
+    }
+  }
+}
